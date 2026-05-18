@@ -7,9 +7,8 @@ import sys
 import tempfile
 from lxml import etree
 
-SKILL_DIR = os.path.expanduser(
-    r'~\.claude\plugins\cache\anthropic-agent-skills\document-skills\2c7ec5e78b8e\skills\docx')
-UNPACK_SCRIPT = os.path.join(SKILL_DIR, 'scripts', 'office', 'unpack.py')
+_OFFICE_DIR = os.path.join(os.path.dirname(__file__), '_office')
+UNPACK_SCRIPT = os.path.join(_OFFICE_DIR, 'unpack.py')
 
 W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 

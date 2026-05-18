@@ -4,36 +4,34 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-auto_tab 是一个可复用的 Word 表格填写系统。核心思路：扫描 .docx 提取标签 → 生成 JSON 字典 → 引擎查字典填值。
+auto_tab 是一个可复用的 Word 表格填写系统。
 
 ## 命令
 
 ```bash
-# 扫描表格，生成字典模板
-python -m auto_tab scan documents/6.docx --output dicts/6.json
-
-# 填表
-python -m auto_tab fill dicts/6.json documents/6.docx results/6.docx
+python -m src scan documents/6.docx --output dicts/6.json   # 扫描生成模板
+python -m src fill dicts/6.json documents/6.docx results/6.docx   # 填表
 ```
 
 ## 包结构
 
 ```
 auto_tab/
-├── auto_tab/
-│   ├── scanner.py    ← 扫描表格结构，提取标签
-│   ├── engine.py     ← 查字典填值，不分析表格结构
-│   ├── cli.py        ← 命令行入口
+├── src/
+│   ├── _office/       ← 解包/打包工具（从 docx skill 复制，自包含）
+│   ├── scanner.py     ← 扫描表格结构，提取标签
+│   ├── engine.py      ← 查字典填值，不分析表格结构
+│   ├── cli.py         ← 命令行入口
 │   └── __main__.py
-├── dicts/            ← 每个表的 JSON 字典
-├── documents/        ← 原始 .docx
-├── results/          ← 填写结果
+├── dicts/             ← 每个表的 JSON 字典
+├── documents/         ← 原始 .docx
+├── results/           ← 填写结果
 └── CLAUDE.md
 ```
 
 ## 引擎逻辑
 
-引擎不分析表格结构。它只做一件事：遍历每个格子，拿文字去字典里查。
+引擎不分析表格结构，只做一件事：遍历格子，拿文字查字典。
 
 ```
 cell 有文字:
@@ -45,7 +43,7 @@ cell 有文字:
 ## 扫描器标签判定
 
 1. **普通标签** — 格子有文字，右邻格为空
-2. **表头标签** — 格子有文字，且（右邻格有文字 或 当前格在行末）。向下找同列独立格（跳过 vMerge continue）。若为空则是表头标签。同行中间有非表头格时，先结算已收集的表头组再继续。
+2. **表头标签** — 格子有文字，且（右邻格有文字 或 行末）。向下找同列独立格（跳过 vMerge continue）。若为空则是表头标签。同行中间有非表头格时，先结算已收集的组再继续。
 
 ## JSON 字典格式
 
@@ -64,4 +62,5 @@ cell 有文字:
 ## 依赖
 
 - `lxml`
-- docx skill 的解包/打包脚本（路径在 engine.py 和 scanner.py 中硬编码）
+- `defusedxml`
+- `src/_office/` 目录自带解包/打包脚本，无需外部 skill 依赖

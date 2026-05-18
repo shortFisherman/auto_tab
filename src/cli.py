@@ -1,20 +1,20 @@
 """Command-line interface for auto_tab."""
 import sys
-from auto_tab.scanner import run as scan_run
-from auto_tab.engine import run as fill_run
+from src.scanner import run as scan_run
+from src.engine import run as fill_run
 
 def main():
     if len(sys.argv) < 2:
         print('Usage:')
-        print('  python -m auto_tab scan <input.docx> [--output <dict.json>]')
-        print('  python -m auto_tab fill <dict.json> <input.docx> <output.docx>')
+        print('  python -m src scan <input.docx> [--output <dict.json>]')
+        print('  python -m src fill <dict.json> <input.docx> <output.docx>')
         sys.exit(1)
 
     cmd = sys.argv[1]
 
     if cmd == 'scan':
         if len(sys.argv) < 3:
-            print('Usage: python -m auto_tab scan <input.docx> [--output <dict.json>]')
+            print('Usage: python -m src scan <input.docx> [--output <dict.json>]')
             sys.exit(1)
         input_docx = sys.argv[2]
         output_json = None
