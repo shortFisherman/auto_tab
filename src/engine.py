@@ -98,7 +98,7 @@ def fill(document_xml, config):
                     continue
 
                 if txt in normal_dict:
-                    if col_idx + 1 < len(cells):
+                    if col_idx + 1 < len(cells) and cell_is_empty(cells[col_idx + 1]):
                         fill_cell(cells[col_idx + 1], normal_dict[txt])
                         print(f'  {txt} → {normal_dict[txt]}')
                         filled += 1
