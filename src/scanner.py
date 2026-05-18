@@ -73,6 +73,7 @@ def scan(document_xml):
     tables = root.findall('.//' + qn('tbl'))
     normals = {}
     header_tables = []
+    claimed = set()  # (row, col) cells already owned by header tables
 
     for tbl_idx, tbl in enumerate(tables):
         rows = tbl.findall(qn('tr'))
@@ -88,7 +89,7 @@ def scan(document_xml):
 
                 # Rule 1: right neighbor empty → normal label
                 if col_idx + 1 < len(cells) and cell_is_empty(cells[col_idx + 1]):
-                    if txt not in normals:
+                    if (row_idx, col_idx + 1) not in claimed and txt not in normals:
                         normals[txt] = ""
                     current_header_cols = []
                     current_header_names = []
@@ -110,6 +111,9 @@ def scan(document_xml):
                         # Not a header — save previous group and reset
                         if current_header_names:
                             n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
+                            for dr in range(n_rows):
+                                for hi, hc in enumerate(current_header_cols):
+                                    claimed.add((row_idx + 1 + dr, hc))
                             header_tables.append({
                                 "headers": list(current_header_names),
                                 "data": [[""] * len(current_header_names) for _ in range(n_rows)]
@@ -121,6 +125,9 @@ def scan(document_xml):
             # End of row — save remaining header group
             if current_header_names:
                 n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
+                for dr in range(n_rows):
+                    for hi, hc in enumerate(current_header_cols):
+                        claimed.add((row_idx + 1 + dr, hc))
                 header_tables.append({
                     "headers": list(current_header_names),
                     "data": [[""] * len(current_header_names) for _ in range(n_rows)]
