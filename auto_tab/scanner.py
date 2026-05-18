@@ -1,20 +1,4 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""
-Scan a .docx and extract labels, classified into two types:
-
-    normal  — cell has text, right neighbor is empty → standard label
-    header  — cell has text, right neighbor has text,
-              and the FIRST independent cell below (skipping vMerge continue)
-              is empty → column header label
-
-For header labels, also counts how many data rows sit beneath them.
-
-Usage:
-    python scan_labels.py word_document/4.docx --output dicts/4.json
-    python scan_labels.py word_document/4.docx
-"""
-
+"""Table structure scanner. Analyzes .docx to extract normal and header labels."""
 import json
 import os
 import shutil
@@ -53,8 +37,6 @@ def is_vmerge_continue(cell):
     return val is None or val == 'continue'
 
 def get_independent_cell_below(tbl, row_idx, col_idx):
-    """Return (cell, row_index) of the first independent cell below (row_idx, col_idx).
-    Skips vMerge continue rows."""
     rows = tbl.findall(qn('tr'))
     for r in range(row_idx + 1, len(rows)):
         cells = rows[r].findall(qn('tc'))
@@ -65,7 +47,6 @@ def get_independent_cell_below(tbl, row_idx, col_idx):
     return None, -1
 
 def count_empty_below(tbl, row_idx, col_idx):
-    """Count consecutive empty independent cells below (row_idx, col_idx)."""
     rows = tbl.findall(qn('tr'))
     count = 0
     for r in range(row_idx + 1, len(rows)):
@@ -82,7 +63,6 @@ def count_empty_below(tbl, row_idx, col_idx):
     return count
 
 def count_data_rows_below(tbl, header_row_idx, header_cols):
-    """Each header column counts its own empty rows. Take the minimum."""
     counts = [count_empty_below(tbl, header_row_idx, ci) for ci in header_cols]
     return min(counts) if counts else 0
 
@@ -93,21 +73,21 @@ def scan(document_xml):
 
     tables = root.findall('.//' + qn('tbl'))
     normals = {}
-    header_tables = []  # list of {headers: [...], rows: N}
+    header_tables = []
 
     for tbl_idx, tbl in enumerate(tables):
         rows = tbl.findall(qn('tr'))
         for row_idx, row in enumerate(rows):
             cells = row.findall(qn('tc'))
-            current_header_cols = []   # column indices of header labels in this row
-            current_header_names = []  # names of header labels in this row
+            current_header_cols = []
+            current_header_names = []
 
             for col_idx in range(len(cells)):
                 txt = cell_text(cells[col_idx])
                 if not txt:
                     continue
 
-                # Rule 1: right neighbor exists AND is empty → normal label
+                # Rule 1: right neighbor empty → normal label
                 if col_idx + 1 < len(cells) and cell_is_empty(cells[col_idx + 1]):
                     if txt not in normals:
                         normals[txt] = ""
@@ -115,7 +95,7 @@ def scan(document_xml):
                     current_header_names = []
                     continue
 
-                # Rule 2: right neighbor has text  OR  no right neighbor → enter header detection
+                # Rule 2: right neighbor has text OR no right neighbor → header detection
                 enter_header = False
                 if col_idx + 1 < len(cells) and not cell_is_empty(cells[col_idx + 1]):
                     enter_header = True
@@ -128,7 +108,7 @@ def scan(document_xml):
                         current_header_cols.append(col_idx)
                         current_header_names.append(txt)
                     else:
-                        # Not a header — finalize previous group if any, then reset
+                        # Not a header — save previous group and reset
                         if current_header_names:
                             n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
                             header_tables.append({
@@ -139,30 +119,17 @@ def scan(document_xml):
                             current_header_names = []
                     continue
 
-            # After scanning the row, if we collected header labels, count their data rows
+            # End of row — save remaining header group
             if current_header_names:
                 n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
-                # Deduplicate
-                for name in current_header_names:
-                    if name not in normals:
-                        pass  # don't add to normals
                 header_tables.append({
-                    "headers": current_header_names,
+                    "headers": list(current_header_names),
                     "data": [[""] * len(current_header_names) for _ in range(n_rows)]
                 })
 
     return normals, header_tables
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python scan_labels.py <input.docx> [--output <dict.json>]")
-        sys.exit(1)
-
-    input_docx = sys.argv[1]
-    output_json = None
-    if len(sys.argv) >= 4 and sys.argv[2] == '--output':
-        output_json = sys.argv[3]
-
+def run(input_docx, output_json=None):
     tmpdir = tempfile.mkdtemp(prefix='scan_')
     try:
         subprocess.run([sys.executable, UNPACK_SCRIPT, input_docx, tmpdir],
@@ -170,8 +137,7 @@ def main():
 
         document_xml = os.path.join(tmpdir, 'word', 'document.xml')
         if not os.path.exists(document_xml):
-            print("ERROR: document.xml not found")
-            sys.exit(1)
+            raise FileNotFoundError('document.xml not found')
 
         normals, header_tables = scan(document_xml)
 
@@ -185,16 +151,11 @@ def main():
 
         if output_json:
             os.makedirs(os.path.dirname(os.path.abspath(output_json)), exist_ok=True)
-            result = {
-                "normal": normals,
-                "header_tables": header_tables,
-            }
+            result = {"normal": normals, "header_tables": header_tables}
             with open(output_json, 'w', encoding='utf-8') as f:
                 json.dump(result, f, ensure_ascii=False, indent=4)
             print(f"\nTemplate written to {output_json}")
 
+        return normals, header_tables
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
-
-if __name__ == '__main__':
-    main()
