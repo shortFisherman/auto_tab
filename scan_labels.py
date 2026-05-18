@@ -128,8 +128,15 @@ def scan(document_xml):
                         current_header_cols.append(col_idx)
                         current_header_names.append(txt)
                     else:
-                        current_header_cols = []
-                        current_header_names = []
+                        # Not a header — finalize previous group if any, then reset
+                        if current_header_names:
+                            n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
+                            header_tables.append({
+                                "headers": list(current_header_names),
+                                "data": [[""] * len(current_header_names) for _ in range(n_rows)]
+                            })
+                            current_header_cols = []
+                            current_header_names = []
                     continue
 
             # After scanning the row, if we collected header labels, count their data rows

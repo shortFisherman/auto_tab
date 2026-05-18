@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-auto_tab 是一个可复用的 Word 表格填写系统。核心思路：扫描 .docx 提取标签 → 生成 JSON 字典 → 引擎把值写回表格。引擎和扫描器是纯规则的 Python 脚本，永远不改；每次填新表只需要换 JSON 字典。
+auto_tab 是一个可复用的 Word 表格填写系统。核心思路：扫描 .docx 提取标签 → 生成 JSON 字典 → 引擎查字典填值。
+
+**scan_labels.py** 负责分析表格结构（vMerge、右邻格状态、向下查找独立格），输出带分类的 JSON 模板。
+
+**fill_engine.py** 不做任何结构分析。它只做一件事：遍历每个格子，拿里面的文字去字典里查。字典告诉它该干什么。
 
 ## 工作流
 
@@ -18,28 +22,39 @@ fill_engine.py dicts/xxx.json xxx.docx results/xxx.docx   →  把值写进 docx
 
 | 文件 | 用途 |
 |------|------|
-| `scan_labels.py` | 扫描 .docx，输出 JSON 字典模板（分 normal 和 header_tables 两类） |
-| `fill_engine.py` | 读入填好的字典，遍历表格，匹配标签并填入 |
+| `scan_labels.py` | 扫描 .docx 结构，输出 JSON 字典模板 |
+| `fill_engine.py` | 读入字典，遍历表格，查字典填值。不分析表格结构 |
 | `dicts/*.json` | 每个表的字典（空白模板或已填值） |
 | `word_document/*.docx` | 原始表格 |
 | `results/` | 填写结果 |
 
-## 标签判定规则
+## 引擎逻辑
 
-`scan_labels.py` 和 `fill_engine.py` 共用同一套规则：
+引擎不关心格子的字体、格式、合并、右邻是否为空。它只做一次查找：
 
-1. **普通标签** — 格子有文字，且右邻格为空 → 右邻格用 `dict["normal"][标签文字]` 填入
+```
+遍历每个格子:
+  txt = 格子里的文字
+  if txt in normal_dict   → 填右邻，跳过右邻
+  if txt in header_index  → 批量填完所有数据行，跳过同行剩余格
+  else                    → 跳过（区域标题、复选框、已填内容等）
+```
 
-2. **表头标签** — 格子有文字，且（右邻格有文字 或 当前格在行末）。然后向下找同列的独立格（跳过 vMerge continue），直到找到一个非延续格。若该独立格为空，则当前格是表头标签。同一行的表头标签会被收集为一组，与 `header_tables` 中的某条按 headers 精确匹配，匹配成功后下方数据行按列号从 `data` 二维数组中取值填入
+`header_index` 以每个 header_table 的第一个 header 为键。引擎识别到「学校」→ 查出整组 → 按列号直接从 data 二维数组往下方空格填入。
 
-3. vMerge continue 格永远不填（它们是纵向合并的延续，内容存在上方的 vMerge restart 格里）
+## scan_labels 标签判定规则
+
+1. **普通标签** — 格子有文字，且右邻格为空
+2. **表头标签** — 格子有文字，且（右邻格有文字 或 当前格在行末）。然后向下找同列的独立格（跳过 vMerge continue）。若该独立格为空，则是表头标签。同一行的表头标签会被收集为一组，并统计下方数据行数
+
+vMerge continue 格永远不参与判断。
 
 ## JSON 字典格式
 
 ```jsonc
 {
     "normal": {
-        "姓名": "江月",          // 标签 → 值（扁平键值对）
+        "姓名": "江月",          // 标签 → 值
         "性别": "男"
     },
     "header_tables": [
@@ -54,7 +69,7 @@ fill_engine.py dicts/xxx.json xxx.docx results/xxx.docx   →  把值写进 docx
 }
 ```
 
-`normal` 和 `header_tables` 都可省略。旧版扁平字典（`{"姓名": "江月"}` 这种）仍然兼容。`data` 数组的长度决定表头下方填几行，每个内层数组的长度和顺序对应 `headers`。
+`normal` 和 `header_tables` 都可省略。旧版扁平字典（`{"姓名": "江月"}`）仍然兼容。引擎用第一个 header 做索引匹配，所以 `headers[0]` 必须准确。
 
 ## 依赖
 

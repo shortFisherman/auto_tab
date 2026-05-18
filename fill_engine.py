@@ -90,33 +90,27 @@ def is_vmerge_continue(cell):
     val = vm.get(qn('val'), None)
     return val is None or val == 'continue'
 
-def get_independent_cell_below(tbl, row_idx, col_idx):
-    rows = tbl.findall(qn('tr'))
-    for r in range(row_idx + 1, len(rows)):
-        cells = rows[r].findall(qn('tc'))
-        if col_idx < len(cells):
-            cell = cells[col_idx]
-            if not is_vmerge_continue(cell):
-                return cell
-    return None
 
-def match_header_table(collected_headers, header_tables):
-    """Find a header_table entry whose headers match the collected ones."""
+
+def find_header_table(first_header_text, header_tables):
+    """Find a header_table whose first header matches the given text."""
     for ht in header_tables:
-        if ht['headers'] == collected_headers:
+        if ht['headers'] and ht['headers'][0] == first_header_text:
             return ht
     return None
 
 def fill(document_xml, config):
-    """Walk all tables. Use same rules as scan_labels to detect labels,
-    then fill from config."""
-    # Support both new format {"normal":..., "header_tables":...} and old flat dict
+    """Walk all tables. Every cell with text is looked up in the dict.
+    The dict tells the engine what to do: normal label or header group."""
     if isinstance(config, dict) and 'normal' in config:
         normal_dict = config.get('normal', {})
         header_tables = config.get('header_tables', [])
     else:
         normal_dict = config
         header_tables = []
+
+    # header_index: first header text → ht entry, for instant lookup
+    header_index = {ht['headers'][0]: ht for ht in header_tables if ht['headers']}
 
     parser = etree.XMLParser(remove_blank_text=False)
     tree = etree.parse(document_xml, parser)
@@ -131,67 +125,51 @@ def fill(document_xml, config):
 
     for tbl in tables:
         rows = tbl.findall(qn('tr'))
-        header_data = None   # matched header_table entry
-        header_cols = []     # column indices of header cells
-        data_row_idx = 0     # which data row we're on
 
         for row_idx, row in enumerate(rows):
             cells = row.findall(qn('tc'))
-            row_header_names = []
-            row_header_cols = []
+            skip = 0
 
             for col_idx in range(len(cells)):
+                if skip > 0:
+                    skip -= 1
+                    continue
+
                 txt = cell_text(cells[col_idx])
                 if not txt:
                     continue
 
-                # --- Rule 1: right neighbor empty → normal label ---
-                if col_idx + 1 < len(cells) and cell_is_empty(cells[col_idx + 1]):
-                    if txt in normal_dict:
+                # --- normal label ---
+                if txt in normal_dict:
+                    if col_idx + 1 < len(cells):
                         fill_cell(cells[col_idx + 1], normal_dict[txt])
                         print(f'  {txt} → {normal_dict[txt]}')
                         filled += 1
+                        skip = 1
                     continue
 
-                # --- Rule 2: enter header detection ---
-                enter_header = False
-                if col_idx + 1 < len(cells) and not cell_is_empty(cells[col_idx + 1]):
-                    enter_header = True
-                elif col_idx + 1 >= len(cells):
-                    enter_header = True
-
-                if enter_header:
-                    below = get_independent_cell_below(tbl, row_idx, col_idx)
-                    if below is not None and cell_is_empty(below):
-                        row_header_names.append(txt)
-                        row_header_cols.append(col_idx)
-                    continue
-
-            # If we collected headers in this row, try to match and fill data rows
-            if row_header_names:
-                ht = match_header_table(row_header_names, header_tables)
+                # --- header label ---
+                ht = header_index.get(txt)
                 if ht:
-                    header_data = ht
-                    header_cols = row_header_cols
-                    data_row_idx = 0
-                continue
+                    n_cols = len(ht['headers'])
+                    col_start = col_idx
+                    for dr_idx, data_row in enumerate(ht['data']):
+                        target_row_idx = row_idx + 1 + dr_idx
+                        if target_row_idx >= len(rows):
+                            break
+                        target_cells = rows[target_row_idx].findall(qn('tc'))
+                        for hi in range(n_cols):
+                            tc = col_start + hi
+                            if tc < len(target_cells) and hi < len(data_row):
+                                target = target_cells[tc]
+                                if cell_is_empty(target) and not is_vmerge_continue(target):
+                                    fill_cell(target, data_row[hi])
+                                    print(f'  {ht["headers"][hi]}[{dr_idx}] → {data_row[hi]}')
+                                    filled += 1
+                    skip = n_cols - 1  # skip remaining headers in this group
+                    continue
 
-            # If we have active headers and this row is a data row, fill it
-            if header_data and data_row_idx < len(header_data['data']):
-                data_row = header_data['data'][data_row_idx]
-                all_empty_headers = all(
-                    col_idx < len(cells) and cell_is_empty(cells[col_idx])
-                    for col_idx in header_cols
-                    if not is_vmerge_continue(cells[col_idx] if col_idx < len(cells) else None)
-                )
-                # Fill each header column
-                for hi, col_idx in enumerate(header_cols):
-                    if col_idx < len(cells) and hi < len(data_row):
-                        if cell_is_empty(cells[col_idx]) and not is_vmerge_continue(cells[col_idx]):
-                            fill_cell(cells[col_idx], data_row[hi])
-                            print(f'  {header_data["headers"][hi]}[{data_row_idx}] → {data_row[hi]}')
-                            filled += 1
-                data_row_idx += 1
+                # otherwise: section title, checkbox, or already-filled — skip
 
     tree.write(document_xml, encoding='UTF-8', xml_declaration=True)
     return filled
