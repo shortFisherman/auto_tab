@@ -73,7 +73,7 @@ def scan(document_xml):
     tables = root.findall('.//' + qn('tbl'))
     normals = {}
     header_tables = []
-    claimed = set()  # (row, col) cells already owned by header tables
+    claimed = set()
 
     for tbl_idx, tbl in enumerate(tables):
         rows = tbl.findall(qn('tr'))

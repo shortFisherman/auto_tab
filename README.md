@@ -1,17 +1,26 @@
 # auto_tab
 
-可复用的 Word 表格填写工具。扫描 .docx 提取标签 → 填字典 → 引擎写回表格。引擎不关心字体、格式、合并单元格，只做一件事：**拿格子里的文字去字典里查，查到了就填。**
+可复用的 Word 表格填写工具。扫描 .docx 提取标签 → 填字典 → 引擎写回表格。
 
 ## 快速开始
 
 ```bash
-# 1. 扫描表格，生成字典模板
-python -m src scan documents/个人信息表.docx --output dicts/个人信息表.json
+# 完整流程
+python -m src dedup  documents/个人信息表.docx                          # 1. 处理重复标签
+python -m src scan   documents/个人信息表.docx --output dicts/个人信息表.json  # 2. 生成字典模板
+# 打开 dicts/个人信息表.json，把空值填上
+python -m src fill   dicts/个人信息表.json documents/个人信息表.docx results/个人信息表_filled.docx  # 3. 填表
+python -m src dedup  --undo results/个人信息表_filled.docx dicts/个人信息表_renames.json  # 4. 还原标签
+python -m src dedup  --undo documents/个人信息表.docx dicts/个人信息表_renames.json           # 5. 还原原文档
+```
 
-# 2. 打开 dicts/个人信息表.json，把空值填上
+## 命令
 
-# 3. 填入表格
-python -m src fill dicts/个人信息表.json documents/个人信息表.docx results/个人信息表_filled.docx
+```
+python -m src dedup  <input.docx>                                  # 处理重复标签（原地修改）
+python -m src dedup  --undo <docx> <renames.json>                  # 还原标签
+python -m src scan   <input.docx> [--output <dict.json>]           # 生成字典模板
+python -m src fill   <dict.json> <input.docx> <output.docx>        # 填表
 ```
 
 ## 字典格式
@@ -20,8 +29,7 @@ python -m src fill dicts/个人信息表.json documents/个人信息表.docx res
 {
     "normal": {
         "姓名": "江月",
-        "性别": "男",
-        "年龄": "28"
+        "性别": "男"
     },
     "header_tables": [
         {
@@ -35,30 +43,24 @@ python -m src fill dicts/个人信息表.json documents/个人信息表.docx res
 }
 ```
 
-`normal` 是普通标签（一行一个值），`header_tables` 是表头+多行数据。两者都可省略。旧版扁平字典 `{"姓名": "江月"}` 仍兼容。
+`normal` — 普通标签（标签→值）。`header_tables` — 表头+多行数据。两者都可省略。旧版扁平字典兼容。
 
 ## 原理
 
-扫描器分析表格结构，识别两类标签：
-
-- **普通标签**：格子有文字，右邻格为空
-- **表头标签**：格子有文字，右邻格有文字（或行末），且下方同列独立格为空
-
-引擎不做任何结构分析，只遍历格子、查字典、填值。
+- **dedup**：发现重复标签时，在文档中给标签加 `_2`、`_3` 后缀使其唯一，事后还原
+- **scan**：分析表格结构，识别普通标签（右邻为空）和表头标签（右邻有字，下方独立格为空）
+- **fill**：不分析表格结构，只遍历格子、查字典、填值
 
 ## 依赖
 
-- Python 3.10+
-- `lxml`
-- `defusedxml`
-
-无需 python-docx、无需 Word 应用程序。
+Python 3.10+、`lxml`、`defusedxml`。无需 Word 应用程序。
 
 ## 项目结构
 
 ```
 ├── src/
-│   ├── scanner.py     ← 扫描标签
+│   ├── dedup.py       ← 重复标签处理
+│   ├── scanner.py     ← 标签扫描
 │   ├── engine.py      ← 填表引擎
 │   ├── cli.py         ← 命令行入口
 │   └── _office/       ← 解包/打包工具
