@@ -24,7 +24,7 @@ def main():
 
     elif cmd == 'fill':
         if len(sys.argv) != 5:
-            print('Usage: python -m auto_tab fill <dict.json> <input.docx> <output.docx>')
+            print('Usage: python -m src fill <dict.json> <input.docx> <output.docx>')
             sys.exit(1)
         fill_run(sys.argv[2], sys.argv[3], sys.argv[4])
 
