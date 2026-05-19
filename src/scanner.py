@@ -51,6 +51,8 @@ def _flush_header_group(
     """Commit accumulated header group to header_tables and mark claimed cells."""
     if not header_names:
         return
+    if len(header_names) < 2:
+        return
     n_rows = count_data_rows_below(tbl, row_idx, header_cols)
     for dr in range(n_rows):
         for hc in header_cols:
