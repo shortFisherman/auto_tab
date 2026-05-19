@@ -39,6 +39,28 @@ def count_data_rows_below(tbl: etree._Element, header_row_idx: int, header_cols:
     return min(counts) if counts else 0
 
 
+def _flush_header_group(
+    tbl: etree._Element,
+    row_idx: int,
+    header_cols: list[int],
+    header_names: list[str],
+    *,
+    header_tables: list[dict],
+    claimed: set[tuple[int, int]],
+) -> None:
+    """Commit accumulated header group to header_tables and mark claimed cells."""
+    if not header_names:
+        return
+    n_rows = count_data_rows_below(tbl, row_idx, header_cols)
+    for dr in range(n_rows):
+        for hc in header_cols:
+            claimed.add((row_idx + 1 + dr, hc))
+    header_tables.append({
+        "headers": list(header_names),
+        "data": [[""] * len(header_names) for _ in range(n_rows)]
+    })
+
+
 def scan(document_xml: str) -> tuple[dict[str, str], list[dict]]:
     parser = etree.XMLParser(remove_blank_text=False)
     tree = etree.parse(document_xml, parser)
@@ -65,6 +87,10 @@ def scan(document_xml: str) -> tuple[dict[str, str], list[dict]]:
                 if col_idx + 1 < len(cells) and cell_is_empty(cells[col_idx + 1]):
                     if (row_idx, col_idx + 1) not in claimed and txt not in normals:
                         normals[txt] = ""
+                    _flush_header_group(
+                        tbl, row_idx, current_header_cols, current_header_names,
+                        header_tables=header_tables, claimed=claimed,
+                    )
                     current_header_cols = []
                     current_header_names = []
                     continue
@@ -82,29 +108,18 @@ def scan(document_xml: str) -> tuple[dict[str, str], list[dict]]:
                         current_header_cols.append(col_idx)
                         current_header_names.append(txt)
                     else:
-                        # Not a header — save previous group and reset
-                        if current_header_names:
-                            n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
-                            for dr in range(n_rows):
-                                for hc in current_header_cols:
-                                    claimed.add((row_idx + 1 + dr, hc))
-                            header_tables.append({
-                                "headers": list(current_header_names),
-                                "data": [[""] * len(current_header_names) for _ in range(n_rows)]
-                            })
-                            current_header_cols = []
-                            current_header_names = []
+                        _flush_header_group(
+                            tbl, row_idx, current_header_cols, current_header_names,
+                            header_tables=header_tables, claimed=claimed,
+                        )
+                        current_header_cols = []
+                        current_header_names = []
                     continue
 
             # End of row — save remaining header group
-            if current_header_names:
-                n_rows = count_data_rows_below(tbl, row_idx, current_header_cols)
-                for dr in range(n_rows):
-                    for hc in current_header_cols:
-                        claimed.add((row_idx + 1 + dr, hc))
-                header_tables.append({
-                    "headers": list(current_header_names),
-                    "data": [[""] * len(current_header_names) for _ in range(n_rows)]
-                })
+            _flush_header_group(
+                tbl, row_idx, current_header_cols, current_header_names,
+                header_tables=header_tables, claimed=claimed,
+            )
 
     return normals, header_tables
