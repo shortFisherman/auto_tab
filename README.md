@@ -5,22 +5,22 @@
 ## 使用
 
 ```bash
-# 1. 准备：扫描标签 + 处理重复
+# 1. 准备：解包 → 去重 → 扫描标签 → 生成字典模板
 python -m src prepare documents/个人信息表.docx --output dicts/个人信息表.json
 
 # 2. 打开 dicts/个人信息表.json，把空值填上
 
-# 3. 运行：填表 + 还原标签
+# 3. 运行：将填好的字典写入表格 → 打包结果
 python -m src run dicts/个人信息表.json documents/个人信息表.docx results/个人信息表_filled.docx
 ```
 
-两步完成。`prepare` 解包一次完成去重和扫描，`run` 解包一次完成填值和还原。
+全程只有一次解包（prepare）和一次打包（run）。`prepare` 会将去重后的状态缓存在 `.cache/` 目录，`run` 直接复用，打包后自动删除缓存。
 
 ## 命令
 
 ```
-python -m src prepare <input.docx> [--output <dict.json>]         # dedup + scan
-python -m src run <dict.json> <input.docx> <output.docx>           # dedup + fill + undo
+python -m src prepare <input.docx> [--output <dict.json>]    # 解包 + 去重 + 扫描
+python -m src run <dict.json> <input.docx> <output.docx>      # 填表 + 还原 + 打包
 ```
 
 ## 字典格式
@@ -45,23 +45,27 @@ python -m src run <dict.json> <input.docx> <output.docx>           # dedup + fil
 
 ## 原理
 
-- **dedup**：发现重复标签时加 `_2`、`_3` 后缀使其唯一
-- **scan**：识别普通标签（右邻为空）和表头标签（右邻有字，下方独立格为空）
-- **fill**：拿格子文字查字典，匹配则填入
-- **undo**：填完后将标签后缀还原
+- **解包/打包**：通过 `_office/unpack.py` 和 `_office/pack.py` 处理 .docx（本质是 ZIP）
+- **dedup**：遍历所有格子文字，发现重复就加 `_2`、`_3` 后缀使其唯一，并保存映射到 `dicts/XXX_renames.json`
+- **scan**：识别普通标签（右邻为空）和表头标签（右邻有字，下方独立格为空），生成字典模板
+- **fill**：拿格子文字查字典，匹配则填入；普通标签填右邻，表头标签批量填下方数据行
+- **undo**：填完后按 renames 映射将后缀还原
+- **原文档零写入**：打包结果只写入 `results/`，原文档完全只读
 
 ## 项目结构
 
 ```
 ├── src/
-│   ├── pipeline.py    ← 编排（prepare + run）
-│   ├── dedup.py       ← 重复标签处理
+│   ├── pipeline.py    ← 编排层（prepare + run，管理缓存生命周期）
+│   ├── dedup.py       ← 重复文本处理
 │   ├── scanner.py     ← 标签扫描
 │   ├── engine.py      ← 填表引擎
+│   ├── cli.py         ← CLI 入口
 │   └── _office/       ← 解包/打包
-├── dicts/             ← 字典
+├── dicts/             ← 字典模板 + 填写 + renames
 ├── documents/         ← 原始 .docx
-└── results/           ← 填写结果
+├── results/           ← 填写结果
+└── .cache/            ← 解包缓存（prepare 创建，run 后自动删除）
 ```
 
 ## 依赖

@@ -43,32 +43,51 @@ def rename_cell(cell, new_text):
             return
 
 def dedup(document_xml, renames_path):
-    """Scan all label cells, rename duplicates, save mapping."""
+    """Collect all cell texts, rename duplicates with _2, _3 suffixes, save mapping."""
     parser = etree.XMLParser(remove_blank_text=False)
     tree = etree.parse(document_xml, parser)
     root = tree.getroot()
 
-    seen = {}       # label → occurrence count
-    renames = {}    # new_name → original_name
-
     tables = root.findall('.//' + qn('tbl'))
+
+    # First pass: collect all cell texts
+    all_texts = []
     for tbl in tables:
         for row in tbl.findall(qn('tr')):
-            cells = row.findall(qn('tc'))
-            for col_idx in range(len(cells)):
-                txt = cell_text(cells[col_idx])
-                if not txt:
-                    continue
-                # Check if this is a label (right neighbor empty)
-                if col_idx + 1 < len(cells) and cell_is_empty(cells[col_idx + 1]):
-                    if txt in seen:
-                        seen[txt] += 1
-                        new_name = f"{txt}_{seen[txt]}"
-                        rename_cell(cells[col_idx], new_name)
+            for cell in row.findall(qn('tc')):
+                txt = cell_text(cell)
+                if txt:
+                    all_texts.append(txt)
+
+    # Find texts that appear more than once
+    counts = {}
+    for txt in all_texts:
+        counts[txt] = counts.get(txt, 0) + 1
+    duplicates = {txt for txt, c in counts.items() if c > 1}
+
+    if not duplicates:
+        if renames_path:
+            os.makedirs(os.path.dirname(os.path.abspath(renames_path)), exist_ok=True)
+            with open(renames_path, 'w', encoding='utf-8') as f:
+                json.dump({}, f, ensure_ascii=False, indent=4)
+        print('No duplicates found.')
+        return 0
+
+    # Second pass: rename duplicate occurrences in-place
+    renames = {}
+    counters = {txt: 0 for txt in duplicates}
+
+    for tbl in tables:
+        for row in tbl.findall(qn('tr')):
+            for cell in row.findall(qn('tc')):
+                txt = cell_text(cell)
+                if txt in duplicates:
+                    counters[txt] += 1
+                    if counters[txt] > 1:
+                        new_name = f"{txt}_{counters[txt]}"
+                        rename_cell(cell, new_name)
                         renames[new_name] = txt
                         print(f'  {txt} → {new_name}')
-                    else:
-                        seen[txt] = 1
 
     tree.write(document_xml, encoding='UTF-8', xml_declaration=True)
 
@@ -77,8 +96,6 @@ def dedup(document_xml, renames_path):
         with open(renames_path, 'w', encoding='utf-8') as f:
             json.dump(renames, f, ensure_ascii=False, indent=4)
         print(f'Renames saved to {renames_path}')
-    elif not renames:
-        print('No duplicates found.')
 
     return len(renames)
 

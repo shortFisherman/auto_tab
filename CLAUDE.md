@@ -8,24 +8,31 @@ auto_tab 是一个可复用的 Word 表格填写系统。三个核心模块各�
 
 | 模块 | 职责 |
 |------|------|
-| `dedup.py` | 处理重复标签（加后缀唯一化 → 事后还原） |
-| `scanner.py` | 分析表格结构，提取标签，生成字典模板 |
+| `dedup.py` | 纯文本去重：收集所有格子文字，重复的加 `_2`、`_3` 后缀，事后还原 |
+| `scanner.py` | 分析表格结构，识别普通标签和表头标签，生成字典模板 |
 | `engine.py` | 查字典填值，不分析表格结构 |
 
-## 命令
+## 流程
+
+全程只有一次解包、一次打包：
 
 ```bash
-python -m src dedup  documents/6.docx                    # 处理重复标签（原地修改，产生 _renames.json）
-python -m src scan   documents/6.docx --output dicts/6.json  # 生成模板
-python -m src fill   dicts/6.json documents/6.docx results/6.docx  # 填表
-python -m src dedup  --undo results/6.docx dicts/6_renames.json   # 还原结果标签
-python -m src dedup  --undo documents/6.docx dicts/6_renames.json # 还原原文档标签
+# 1. 准备：解包 → 去重 → 扫描 → 生成模板，保留缓存
+python -m src prepare documents/个人信息表.docx --output dicts/个人信息表.json
+
+# 2. 直接在 dicts/个人信息表.json 中填入值（人工或大模型）
+
+# 3. 运行：读字典填表 → 还原标签 → 打包 → 清理缓存
+python -m src run dicts/个人信息表.json documents/个人信息表.docx results/个人信息表_filled.docx
 ```
+
+`prepare` 解包后将去重后的内容缓存在 `.cache/` 目录，`run` 直接复用，打包后自动清理缓存。
 
 ## 包结构
 
 ```
 src/
+├── pipeline.py    ← 编排层（prepare + run，控制缓存生命周期）
 ├── dedup.py       ← 重复标签处理
 ├── scanner.py     ← 表格结构分析
 ├── engine.py      ← 字典查填
@@ -33,6 +40,20 @@ src/
 ├── __init__.py / __main__.py
 └── _office/       ← 解包/打包脚本（自包含）
 ```
+
+## dedup 逻辑
+
+两遍扫描，不做任何标签识别：
+
+1. 第一遍：遍历所有表格的所有格子，收集全部文字到列表，统计出现次数
+2. 第二遍：对出现次数 >1 的文字，第 2 次起加 `_2`、`_3` 后缀，保存映射到 `dicts/XXX_renames.json`
+
+`undo()` 根据 renames 映射将后缀还原。
+
+## 扫描器标签判定
+
+1. **普通标签** — 格子有文字，右邻格为空，且右邻未被 header 认领
+2. **表头标签** — 格子有文字，且（右邻格有文字 或 行末）。向下找同列独立格（跳过 vMerge continue）。若为空则是表头标签。同行中间有非表头格时先结算已收集的组。表头认领的区域通过 `claimed` 集合防止普通标签重复认领。
 
 ## 引擎逻辑
 
@@ -45,10 +66,7 @@ cell 有文字:
   └─ 不在            → 跳过
 ```
 
-## 扫描器标签判定
-
-1. **普通标签** — 格子有文字，右邻格为空，且右邻未被 header 认领
-2. **表头标签** — 格子有文字，且（右邻格有文字 或 行末）。向下找同列独立格（跳过 vMerge continue）。若为空则是表头标签。同行中间有非表头格时先结算已收集的组。表头认领的区域通过 `claimed` 集合防止普通标签重复认领。
+`header_index` 用 `headers[0]` 做键索引。
 
 ## JSON 字典格式
 
@@ -62,7 +80,7 @@ cell 有文字:
 }
 ```
 
-引擎用 `headers[0]` 做索引匹配。旧版扁平字典仍兼容。
+旧版扁平字典（只有 normal）仍兼容。
 
 ## 依赖
 
