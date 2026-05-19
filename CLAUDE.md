@@ -10,7 +10,7 @@ auto_tab 是一个可复用的 Word 表格填写系统。三个核心模块各�
 |------|------|
 | `dedup.py` | 纯文本去重：收集所有格子文字，重复的加 `_2`、`_3` 后缀，事后还原 |
 | `scanner.py` | 分析表格结构，识别普通标签和表头标签，生成字典模板 |
-| `engine.py` | 查字典填值，不分析表格结构 |
+| `fill.py` | 查字典填值，不分析表格结构 |
 
 ## 流程
 
@@ -33,9 +33,9 @@ python -m src run dicts/个人信息表.json documents/个人信息表.docx resu
 ```
 src/
 ├── pipeline.py    ← 编排层（prepare + run，控制缓存生命周期）
-├── dedup.py       ← 重复标签处理
+├── dedup.py       ← 重复文本处理
 ├── scanner.py     ← 表格结构分析
-├── engine.py      ← 字典查填
+├── fill.py        ← 字典查填
 ├── cli.py         ← CLI 入口
 ├── __init__.py / __main__.py
 └── _office/       ← 解包/打包脚本（自包含）

@@ -59,7 +59,7 @@ python -m src run <dict.json> <input.docx> <output.docx>      # 填表 + 还原 
 │   ├── pipeline.py    ← 编排层（prepare + run，管理缓存生命周期）
 │   ├── dedup.py       ← 重复文本处理
 │   ├── scanner.py     ← 标签扫描
-│   ├── engine.py      ← 填表引擎
+│   ├── fill.py        ← 填表引擎
 │   ├── cli.py         ← CLI 入口
 │   └── _office/       ← 解包/打包
 ├── dicts/             ← 字典模板 + 填写 + renames

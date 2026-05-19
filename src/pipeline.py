@@ -76,7 +76,7 @@ def do_run(dict_path, input_docx, output_docx):
     document_xml = os.path.join(cache, 'word', 'document.xml')
 
     # Fill
-    from src.engine import fill
+    from src.fill import fill
     normals = config.get('normal', {}) if isinstance(config, dict) else {}
     headers = config.get('header_tables', []) if isinstance(config, dict) else []
     print(f'Loaded dict: {len(normals)} normal + {len(headers)} header tables')
