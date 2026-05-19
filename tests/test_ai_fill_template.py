@@ -158,7 +158,7 @@ class TestAiFillTemplate:
         info = tmp_path / "i.md"
         info.write_text('# Info', encoding='utf-8')
 
-        with pytest.raises(ValueError, match="DEEPSEEK_API_KEY"):
+        with pytest.raises(ValueError, match="AI_API_KEY"):
             ai_fill_template(str(template), str(info), api_key="")
 
     def test_raises_when_template_file_missing(self):
@@ -199,9 +199,44 @@ class TestAiFillTemplate:
 
         assert result["normal"]["姓名"] == "张三"
         assert result["normal"]["性别"] == "男"
+        # Verify OpenAI client created with correct params
+        client_kwargs = MockClient.call_args.kwargs
+        assert client_kwargs["api_key"] == "sk-test"
+        assert client_kwargs["base_url"] == "https://api.deepseek.com"
+        # Verify completion call params
         call_kwargs = mock_client.chat.completions.create.call_args.kwargs
         assert call_kwargs["model"] == "deepseek-chat"
         assert call_kwargs["temperature"] == 0
+
+    def test_uses_custom_base_url_and_model(self, tmp_path):
+        template = tmp_path / "t.json"
+        template.write_text('{"normal": {"姓名": ""}}', encoding='utf-8')
+        info = tmp_path / "i.md"
+        info.write_text('# Info', encoding='utf-8')
+
+        mock_msg = MagicMock()
+        mock_msg.content = '{"normal": {"姓名": "张三"}}'
+        mock_choice = MagicMock()
+        mock_choice.message = mock_msg
+        mock_resp = MagicMock()
+        mock_resp.choices = [mock_choice]
+
+        with patch("src.ai_fill_template.OpenAI") as MockClient:
+            mock_client = MagicMock()
+            mock_client.chat.completions.create.return_value = mock_resp
+            MockClient.return_value = mock_client
+
+            ai_fill_template(
+                str(template), str(info),
+                api_key="sk-test",
+                base_url="https://api.openai.com/v1",
+                model="gpt-4o",
+            )
+
+        client_kwargs = MockClient.call_args.kwargs
+        assert client_kwargs["base_url"] == "https://api.openai.com/v1"
+        call_kwargs = mock_client.chat.completions.create.call_args.kwargs
+        assert call_kwargs["model"] == "gpt-4o"
 
     def test_retries_once_on_invalid_json(self, tmp_path):
         template = tmp_path / "t.json"

@@ -1,11 +1,12 @@
-"""AI-powered template filling using DeepSeek API."""
+"""AI-powered template filling. Supports any OpenAI-compatible API."""
 
 import json
 import os
 
 from openai import OpenAI
 
-DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+DEFAULT_BASE_URL = "https://api.deepseek.com"
+DEFAULT_MODEL = "deepseek-chat"
 
 SYSTEM_PROMPT = """\
 你是一个表单填写助手。根据用户提供的个人信息文档，填写 JSON 模板中的空值。
@@ -79,15 +80,17 @@ def ai_fill_template(
     info_md_path: str,
     *,
     api_key: str,
-    model: str = "deepseek-chat",
+    base_url: str = DEFAULT_BASE_URL,
+    model: str = DEFAULT_MODEL,
 ) -> dict:
-    """Read template JSON + info Markdown, call DeepSeek, return filled dict.
+    """Read template JSON + info Markdown, call AI API, return filled dict.
 
     Args:
         template_path: Path to the JSON template file (from scanner).
         info_md_path: Path to the Markdown info document.
-        api_key: DeepSeek API key.
-        model: DeepSeek model name.
+        api_key: API key for the AI service.
+        base_url: API base URL (default: DeepSeek).
+        model: Model name (default: deepseek-chat).
 
     Returns:
         Filled dict with the same structure as the template.
@@ -98,7 +101,7 @@ def ai_fill_template(
         RuntimeError: If API call fails after retries.
     """
     if not api_key:
-        raise ValueError("DEEPSEEK_API_KEY is required")
+        raise ValueError("AI_API_KEY is required")
 
     if not os.path.exists(template_path):
         raise FileNotFoundError(f"Template not found: {template_path}")
@@ -112,7 +115,7 @@ def ai_fill_template(
     with open(info_md_path, "r", encoding="utf-8") as f:
         info_text = f.read()
 
-    client = OpenAI(api_key=api_key, base_url=DEEPSEEK_BASE_URL)
+    client = OpenAI(api_key=api_key, base_url=base_url)
     user_prompt = _build_user_prompt(template, info_text)
 
     messages = [
@@ -147,9 +150,9 @@ def ai_fill_template(
             err_msg = str(e).lower()
             if "401" in err_msg or "403" in err_msg:
                 raise RuntimeError(
-                    "DeepSeek API authentication failed. "
-                    "Check your DEEPSEEK_API_KEY environment variable."
+                    "API authentication failed. "
+                    "Check your AI_API_KEY environment variable."
                 ) from e
             if attempt == 0:
                 continue
-            raise RuntimeError(f"DeepSeek API call failed: {e}") from e
+            raise RuntimeError(f"API call failed: {e}") from e
