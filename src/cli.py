@@ -1,36 +1,31 @@
 """Command-line interface for auto_tab."""
-import sys
+import argparse
 
-def _usage():
-    print('Usage:')
-    print('  python -m src prepare <input.docx> [--output <dict.json>]')
-    print('  python -m src run <dict.json> <input.docx> <output.docx>')
-    sys.exit(1)
+from src.pipeline import do_prepare, do_run
 
-def main():
-    if len(sys.argv) < 2:
-        _usage()
 
-    cmd = sys.argv[1]
+def main() -> None:
+    parser = argparse.ArgumentParser(prog='python -m src')
+    sub = parser.add_subparsers(dest='command', required=True)
 
-    if cmd == 'prepare':
-        if len(sys.argv) < 3:
-            _usage()
-        from src.pipeline import do_prepare
-        input_docx = sys.argv[2]
-        output_json = None
-        if len(sys.argv) >= 5 and sys.argv[3] == '--output':
-            output_json = sys.argv[4]
-        do_prepare(input_docx, output_json)
+    prep = sub.add_parser('prepare', help='Unpack, dedup, scan -- generate dict template')
+    prep.add_argument('input_docx', help='Path to input .docx file')
+    prep.add_argument('--output', '-o', help='Path for output JSON template')
+    prep.add_argument('--quiet', '-q', action='store_true', help='Suppress per-cell output')
 
-    elif cmd == 'run':
-        if len(sys.argv) != 5:
-            _usage()
-        from src.pipeline import do_run
-        do_run(sys.argv[2], sys.argv[3], sys.argv[4])
+    run = sub.add_parser('run', help='Fill, undo, pack -- produce filled .docx')
+    run.add_argument('dict_path', help='Path to filled JSON dict')
+    run.add_argument('input_docx', help='Path to input .docx file')
+    run.add_argument('output_docx', help='Path for output .docx file')
+    run.add_argument('--quiet', '-q', action='store_true', help='Suppress per-cell output')
 
-    else:
-        _usage()
+    args = parser.parse_args()
+
+    if args.command == 'prepare':
+        do_prepare(args.input_docx, args.output, quiet=args.quiet)
+    elif args.command == 'run':
+        do_run(args.dict_path, args.input_docx, args.output_docx, quiet=args.quiet)
+
 
 if __name__ == '__main__':
     main()

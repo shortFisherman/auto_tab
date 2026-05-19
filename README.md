@@ -19,9 +19,11 @@ python -m src run dicts/个人信息表.json documents/个人信息表.docx resu
 ## 命令
 
 ```
-python -m src prepare <input.docx> [--output <dict.json>]    # 解包 + 去重 + 扫描
-python -m src run <dict.json> <input.docx> <output.docx>      # 填表 + 还原 + 打包
+python -m src prepare <input.docx> [--output <dict.json>] [-q]    # 解包 + 去重 + 扫描
+python -m src run <dict.json> <input.docx> <output.docx> [-q]      # 填表 + 还原 + 打包
 ```
+
+`-q` / `--quiet` 隐藏逐格填写日志，只显示关键信息。
 
 ## 字典格式
 
@@ -60,6 +62,7 @@ python -m src run <dict.json> <input.docx> <output.docx>      # 填表 + 还原 
 │   ├── dedup.py       ← 重复文本处理
 │   ├── scanner.py     ← 标签扫描
 │   ├── fill.py        ← 填表引擎
+│   ├── _xml_utils.py  ← 共享 XML 工具
 │   ├── cli.py         ← CLI 入口
 │   └── _office/       ← 解包/打包
 ├── dicts/             ← 字典模板 + 填写 + renames

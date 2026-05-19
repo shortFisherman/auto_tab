@@ -4,17 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-auto_tab 是一个可复用的 Word 表格填写系统。三个核心模块各司其职：
+auto_tab 是一个可复用的 Word 表格填写系统。四个核心模块各司其职：
 
 | 模块 | 职责 |
 |------|------|
+| `pipeline.py` | 编排层：prepare（解包→去重→扫描）和 run（填表→还原→打包），控制缓存生命周期 |
 | `dedup.py` | 纯文本去重：收集所有格子文字，重复的加 `_2`、`_3` 后缀，事后还原 |
 | `scanner.py` | 分析表格结构，识别普通标签和表头标签，生成字典模板 |
 | `fill.py` | 查字典填值，不分析表格结构 |
 
+`_xml_utils.py` 提供共享的 XML 工具函数（`qn`、`cell_text`、`cell_is_empty`、`is_vmerge_continue`）。
+
 ## 流程
 
-全程只有一次解包、一次打包：
+全程只有一次解包、一次打包，原文档零写入：
 
 ```bash
 # 1. 准备：解包 → 去重 → 扫描 → 生成模板，保留缓存
@@ -28,6 +31,8 @@ python -m src run dicts/个人信息表.json documents/个人信息表.docx resu
 
 `prepare` 解包后将去重后的内容缓存在 `.cache/` 目录，`run` 直接复用，打包后自动清理缓存。
 
+`-q` / `--quiet` 可隐藏逐格填写日志。
+
 ## 包结构
 
 ```
@@ -36,6 +41,7 @@ src/
 ├── dedup.py       ← 重复文本处理
 ├── scanner.py     ← 表格结构分析
 ├── fill.py        ← 字典查填
+├── _xml_utils.py  ← 共享 XML 工具
 ├── cli.py         ← CLI 入口
 ├── __init__.py / __main__.py
 └── _office/       ← 解包/打包脚本（自包含）
