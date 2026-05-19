@@ -16,11 +16,31 @@ python -m src run dicts/个人信息表.json documents/个人信息表.docx resu
 
 全程只有一次解包（prepare）和一次打包（run）。`prepare` 会将去重后的状态缓存在 `.cache/` 目录，`run` 直接复用，打包后自动删除缓存。
 
+### AI 自动填写（推荐）
+
+设置 DeepSeek API Key，然后一条命令搞定：
+
+```bash
+python -m src auto documents/个人信息表.docx info.md --output results/个人信息表_filled.docx
+```
+
+AI 会根据 info.md 的内容自动填写 form 标签。原则：可精简不可新增 — 日期格式可以适配，但绝不编造信息。
+
+需要 `DEEPSEEK_API_KEY` 环境变量：
+
+```bash
+set DEEPSEEK_API_KEY=sk-xxx        # Windows
+export DEEPSEEK_API_KEY=sk-xxx     # Linux/Mac
+```
+
+也可在项目根目录创建 `.env` 文件：`DEEPSEEK_API_KEY=sk-xxx`
+
 ## 命令
 
 ```
-python -m src prepare <input.docx> [--output <dict.json>] [-q]    # 解包 + 去重 + 扫描
-python -m src run <dict.json> <input.docx> <output.docx> [-q]      # 填表 + 还原 + 打包
+python -m src auto <input.docx> <info.md> --output <output.docx> [-q]   # 一条龙：准备 + AI 填写 + 打包
+python -m src prepare <input.docx> [--output <dict.json>] [-q]          # 解包 + 去重 + 扫描
+python -m src run <dict.json> <input.docx> <output.docx> [-q]            # 填表 + 还原 + 打包
 ```
 
 `-q` / `--quiet` 隐藏逐格填写日志，只显示关键信息。
