@@ -5,3 +5,4 @@ unpacked*/
 .cache/
 ~$*.docx
 检测逻辑.txt
+.env
