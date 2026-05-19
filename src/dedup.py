@@ -72,20 +72,22 @@ def dedup(document_xml, renames_path):
 
     tree.write(document_xml, encoding='UTF-8', xml_declaration=True)
 
-    if renames:
+    if renames and renames_path:
         os.makedirs(os.path.dirname(os.path.abspath(renames_path)), exist_ok=True)
         with open(renames_path, 'w', encoding='utf-8') as f:
             json.dump(renames, f, ensure_ascii=False, indent=4)
         print(f'Renames saved to {renames_path}')
-    else:
+    elif not renames:
         print('No duplicates found.')
 
     return len(renames)
 
-def undo(document_xml, renames_path):
-    """Revert label renames: 名称_2 → 名称."""
-    with open(renames_path, 'r', encoding='utf-8') as f:
-        renames = json.load(f)
+def undo(document_xml, renames):
+    """Revert label renames: 名称_2 → 名称.
+    `renames` can be a file path (str) or a dict."""
+    if isinstance(renames, str):
+        with open(renames, 'r', encoding='utf-8') as f:
+            renames = json.load(f)
 
     parser = etree.XMLParser(remove_blank_text=False)
     tree = etree.parse(document_xml, parser)
