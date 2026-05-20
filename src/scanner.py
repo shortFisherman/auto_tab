@@ -51,9 +51,20 @@ def _flush_header_group(
     """Commit accumulated header group to header_tables and mark claimed cells."""
     if not header_names:
         return
-    if len(header_names) < 2:
-        return
     n_rows = count_data_rows_below(tbl, row_idx, header_cols)
+    if n_rows == 0:
+        return
+
+    if len(header_names) < 2:
+        # Single-column candidate — only accept if header and all data rows
+        # are single-cell rows, meaning the column occupies the full row width.
+        rows = tbl.findall(qn('tr'))
+        if len(rows[row_idx].findall(qn('tc'))) != 1:
+            return
+        for dr in range(1, n_rows + 1):
+            if len(rows[row_idx + dr].findall(qn('tc'))) != 1:
+                return
+
     for dr in range(n_rows):
         for hc in header_cols:
             claimed.add((row_idx + 1 + dr, hc))
