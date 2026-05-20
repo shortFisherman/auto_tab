@@ -6,3 +6,14 @@ unpacked*/
 ~$*.docx
 检测逻辑.txt
 .env
+
+# Private data directories
+dicts/
+documents/
+results/
+info/
+
+# IDE and tools
+.claude/
+.superpowers/
+docs/

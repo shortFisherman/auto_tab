@@ -1,0 +1,4 @@
+lxml>=5.0
+defusedxml>=0.7
+openai>=1.0
+python-dotenv>=1.0

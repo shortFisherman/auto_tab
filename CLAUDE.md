@@ -104,6 +104,3 @@ cell 有文字:
 - `lxml`、`defusedxml`、`openai`、`python-dotenv`
 - `src/_office/` 自带解包打包脚本
 
-## 规则
-
-- **禁止自动 git commit**：所有 `git commit` 操作必须由用户手动执行，不可代理。

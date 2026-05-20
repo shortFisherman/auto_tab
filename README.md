@@ -1,6 +1,25 @@
 # auto_tab
 
-可复用的 Word 表格填写系统。
+可复用的 Word 表格填写系统。解包 → 去重 → 扫描标签 → 填表 → 还原 → 打包，全程只读原文档。
+
+## 安装
+
+```bash
+git clone <repo-url>
+cd auto_tab
+pip install -r requirements.txt
+```
+
+依赖：Python 3.10+、lxml、defusedxml、openai、python-dotenv。无需 Word 应用程序。
+
+## 快速开始
+
+```bash
+# 一条命令：AI 自动填表
+python -m src auto documents/6.docx info/6.md --output results/6.docx
+```
+
+AI 会根据 Markdown 信息文档自动匹配表单标签。原则：可精简不可新增 — 日期格式可以适配，但绝不编造信息。
 
 ## 使用
 
@@ -85,6 +104,6 @@ python -m src run <dict.json> <input.docx> <output.docx> [-q]                # �
 └── .cache/                  ← 临时缓存（自动清理）
 ```
 
-## 依赖
+## License
 
-Python 3.10+、`lxml`、`defusedxml`、`openai`、`python-dotenv`。无需 Word 应用程序。
+MIT
