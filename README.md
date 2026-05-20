@@ -5,7 +5,7 @@
 ## 安装
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/shortFisherman/auto_tab.git
 cd auto_tab
 pip install -r requirements.txt
 ```
